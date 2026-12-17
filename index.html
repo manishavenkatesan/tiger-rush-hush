@@ -1,0 +1,240 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>TIGER RUSH: HUSH — Chennai Acoustic Rescue</title>
+  <link rel="stylesheet" href="./styles.css" />
+  <!-- Vendored Chart.js for offline post-match analytics -->
+  <script src="./vendor/chart.umd.min.js"></script>
+</head>
+<body>
+  <!-- Full-Window Game Canvas -->
+  <canvas id="gameCanvas"></canvas>
+
+  <!-- Screen Edge Vignette (pulses red on PANIC or Final 30s) -->
+  <div id="screenVignette" class="screen-vignette"></div>
+
+  <!-- Big Final-15s Urgent Countdown -->
+  <div id="finalCountdown" class="final-countdown hidden">15</div>
+
+  <!-- Event Notification Toast -->
+  <div id="eventToast" class="event-toast hidden"></div>
+
+  <!-- TOP HUD BAR -->
+  <header class="hud-top">
+    <div class="hud-card hud-left">
+      <div class="meter-row">
+        <span class="meter-label">TIGER FEAR</span>
+        <span id="tigerStateLabel" class="state-pill state-hiding">HIDING</span>
+        <span id="fearValue" class="meter-val">18 / 100</span>
+      </div>
+      <div class="bar-track">
+        <div id="fearBar" class="bar-fill fear-fill" style="width: 18%"></div>
+      </div>
+
+      <div class="meter-row" style="margin-top: 8px;">
+        <span class="meter-label">ROOM NOISE (MIC)</span>
+        <span id="noiseStatusText" class="status-good">QUIET (SAFE)</span>
+      </div>
+      <div class="bar-track noise-track">
+        <div id="noiseBar" class="bar-fill noise-fill" style="width: 5%"></div>
+        <div id="noiseThresholdMarker" class="threshold-marker" style="left: 18%"></div>
+      </div>
+      <div class="sensitivity-row">
+        <label for="sensitivitySlider">Mic Sensitivity</label>
+        <input id="sensitivitySlider" type="range" min="0.4" max="3.0" step="0.05" value="1.25" />
+        <span id="sensitivityVal">1.25x</span>
+      </div>
+    </div>
+
+    <div class="hud-center">
+      <div id="phaseBadge" class="phase-badge phase-search">PHASE 1 · SEARCH</div>
+      <div id="matchTimer" class="match-timer">3:00</div>
+      <div class="score-line">
+        <span>SCORE <b id="scoreValue">0</b></span>
+        <span id="multiplierBadge" class="multiplier-pill">1.0x</span>
+      </div>
+    </div>
+
+    <div class="hud-card hud-right">
+      <div class="meter-row">
+        <span class="meter-label">DRONE BATTERY</span>
+        <span id="batteryValue" class="meter-val">100%</span>
+      </div>
+      <div class="bar-track">
+        <div id="batteryBar" class="bar-fill battery-fill" style="width: 100%"></div>
+      </div>
+
+      <div class="meter-row" style="margin-top: 8px;">
+        <span class="meter-label">VET CALM (5s SILENT)</span>
+        <span id="incidentsValue" class="incident-pill">0 / 3</span>
+      </div>
+      <div class="bar-track">
+        <div id="vetCalmBar" class="bar-fill vet-fill" style="width: 0%"></div>
+      </div>
+      <div id="vetStatusText" class="vet-status-text">Deploy Vet Van near calm tiger</div>
+    </div>
+  </header>
+
+  <!-- BOTTOM HUD BAR -->
+  <footer class="hud-bottom">
+    <div class="tool-group">
+      <button id="toolBarricade" class="tool-btn active" title="Left-click road/park to block tiger">
+        <span class="tool-key">[1]</span> BARRICADE <b id="barricadeValue">6 / 6</b>
+      </button>
+      <button id="toolVet" class="tool-btn" title="Click or Right-click map to drive Vet Van">
+        <span class="tool-key">[2]</span> VET TEAM
+      </button>
+      <button id="btnHeatmap" class="tool-btn secondary" title="Toggle Influence Map (H)">
+        HEATMAP (H)
+      </button>
+      <button id="btnMute" class="tool-btn secondary" title="Toggle Sound (M)">
+        SOUND: ON (M)
+      </button>
+    </div>
+
+    <div class="legend-group">
+      <span class="legend-item"><i class="dot dot-zoo"></i> Zoo Safe</span>
+      <span class="legend-item"><i class="dot dot-gate"></i> Escape Gate</span>
+      <span class="legend-item"><i class="dot dot-vet"></i> Vet Van</span>
+      <span class="legend-item"><i class="dot dot-civ"></i> Civilian (click to clear)</span>
+    </div>
+
+    <div class="status-group">
+      <div id="controlHint" class="control-hint">SPACE / Pinch: Boost Scan · Right-Click: Vet</div>
+      <div class="status-badges">
+        <span id="statusMic" class="badge-fallback">MIC: pending</span>
+        <span id="statusHand" class="badge-fallback">HAND: mouse</span>
+        <span id="statusSeed" class="badge-seed">SEED: #000000</span>
+      </div>
+    </div>
+  </footer>
+
+  <!-- TINY WEBCAM HAND-TRACKING PREVIEW -->
+  <div class="webcam-box" title="Webcam Hand Tracking Preview">
+    <video id="webcamPreview" autoplay muted playsinline></video>
+    <canvas id="handCanvas" width="140" height="105"></canvas>
+    <span class="webcam-label">HAND CAM</span>
+  </div>
+
+  <!-- HIDDEN DEMO DEBUG PANEL (Toggle with D) -->
+  <div id="debugPanel" class="debug-panel hidden">
+    <div class="debug-title">DEMO DEBUG (D)</div>
+    <div id="debugContent" class="debug-content"></div>
+  </div>
+
+  <!-- 1-SCREEN TUTORIAL OVERLAY (< 20s to understand) -->
+  <div id="tutorialOverlay" class="modal-overlay">
+    <div class="modal-card tutorial-card">
+      <div class="title-tag">CHENNAI NIGHT RESCUE · 3:00 OPERATION</div>
+      <h1 class="game-title">TIGER RUSH: <span>HUSH</span></h1>
+      <p class="subtitle">The tiger hears the real room. Zero violence — only calm, guide, and rescue.</p>
+
+      <div class="tutorial-grid">
+        <div class="tut-step">
+          <div class="tut-icon">🛸</div>
+          <div class="tut-num">1 · FIND</div>
+          <div class="tut-desc">Steer the thermal drone with your <b>HAND</b> (or mouse). <b>Pinch / SPACE</b> boosts scan range.</div>
+        </div>
+        <div class="tut-step">
+          <div class="tut-icon">🚧</div>
+          <div class="tut-num">2 · GUIDE</div>
+          <div class="tut-desc">Click roads/parks to drop <b>6 Barricades</b> ahead of the tiger. Don't spam or block its spawn!</div>
+        </div>
+        <div class="tut-step">
+          <div class="tut-icon">🚑</div>
+          <div class="tut-num">3 · CALM</div>
+          <div class="tut-desc"><b>Right-click</b> to send the Vet Van within 3 tiles while fear &lt; 40 for 5 silent seconds.</div>
+        </div>
+        <div class="tut-step tut-hush">
+          <div class="tut-icon">🤫</div>
+          <div class="tut-num">SHHH!</div>
+          <div class="tut-desc">Your <b>MICROPHONE</b> raises tiger fear! Silence calms it. <i>(No mic? Hold SPACE to test noise.)</i></div>
+        </div>
+      </div>
+
+      <div class="modal-actions">
+        <button id="btnStartMission" class="btn-primary">START MISSION &amp; CALIBRATE MIC (3s)</button>
+        <button id="btnSkipTutorial" class="btn-ghost">Skip Intro</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 3-SECOND SILENT CALIBRATION OVERLAY -->
+  <div id="calibrationOverlay" class="modal-overlay hidden">
+    <div class="modal-card calib-card">
+      <div class="title-tag">ROOM NOISE CALIBRATION</div>
+      <h2>EVERYONE STAY SILENT...</h2>
+      <div id="calibCount" class="calib-count">3</div>
+      <p class="subtitle">Measuring your room's baseline noise to set the live microphone threshold.</p>
+      <div class="bar-track" style="height: 14px; margin-top: 14px;">
+        <div id="calibNoiseBar" class="bar-fill noise-fill" style="width: 10%"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- POST-MATCH ANALYTICS DEBRIEF OVERLAY -->
+  <div id="debriefOverlay" class="modal-overlay hidden">
+    <div class="modal-card debrief-card">
+      <div class="debrief-header">
+        <div>
+          <div id="debriefBanner" class="debrief-banner win">TIGER SAFELY RETURNED TO ZOO!</div>
+          <p id="debriefReason" class="debrief-reason"></p>
+        </div>
+        <div id="debriefGrade" class="grade-badge grade-s">S</div>
+      </div>
+
+      <div class="debrief-stats-grid">
+        <div class="stat-box"><span>Total Score</span><b id="statScore">0</b></div>
+        <div class="stat-box"><span>Calm Score</span><b id="statCalm">0%</b></div>
+        <div class="stat-box"><span>Response Time</span><b id="statResponse">--</b></div>
+        <div class="stat-box"><span>Noise Discipline</span><b id="statDiscipline">0%</b></div>
+        <div class="stat-box"><span>Civilians Safe</span><b id="statCivilians">3 / 3</b></div>
+        <div class="stat-box"><span>Resource Efficiency</span><b id="statEfficiency">0%</b></div>
+      </div>
+
+      <div class="debrief-visuals">
+        <div class="chart-panel">
+          <div class="panel-heading">FEAR vs TIME (with Key Events)</div>
+          <div class="chart-wrap">
+            <canvas id="fearChartCanvas"></canvas>
+          </div>
+        </div>
+        <div class="replay-panel">
+          <div class="panel-heading">TIGER PATH REPLAY</div>
+          <canvas id="replayMapCanvas" width="320" height="208"></canvas>
+        </div>
+      </div>
+
+      <div class="modal-actions">
+        <button id="btnPlayAgain" class="btn-primary">PLAY AGAIN (NEW MAP)</button>
+        <button id="btnReplaySeed" class="btn-secondary">REPLAY SAME SEED</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Helpful message if opened directly via file:// where browsers block ES modules -->
+  <div id="fileProtocolNotice" class="modal-overlay hidden">
+    <div class="modal-card">
+      <h2>Local Server Needed for ES Modules &amp; Camera/Mic</h2>
+      <p class="subtitle">
+        Browsers block ES module imports and microphone/webcam permissions on <code>file://</code> URLs.
+        Run one of these commands inside the project folder and open <b>http://localhost:8000</b>:
+      </p>
+      <pre class="code-box">python -m http.server 8000
+# or
+npx serve .</pre>
+    </div>
+  </div>
+
+  <script type="module" src="./src/main.js"></script>
+  <script>
+    setTimeout(() => {
+      if (window.location.protocol === 'file:' && !window.__TIGER_RUSH__) {
+        document.getElementById('fileProtocolNotice').classList.remove('hidden');
+      }
+    }, 600);
+  </script>
+</body>
+</html>
